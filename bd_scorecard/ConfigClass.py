@@ -2,6 +2,8 @@ import argparse
 import logging
 import os
 
+from blackduck import Client
+
 from .CustomFieldsClass import VALID_SC_FIELDS
 
 
@@ -10,6 +12,7 @@ class Config:
         self.bd_api = ''
         self.bd_url = ''
         self.bd_trustcert = False
+        self.bd: Client | None = None
 
         self.bd_project = ''
         self.bd_version = ''
@@ -22,6 +25,16 @@ class Config:
         self.create_custom_fields: list[str] | None = None
         self.update_period: int = 45
         self.report: str = ''
+        self.use_ui: bool = False
+
+    def connect(self):
+        """Create and store the Black Duck client. Call once after get_cli_args()."""
+        self.bd = Client(
+            token=self.bd_api,
+            base_url=self.bd_url,
+            verify=(not self.bd_trustcert),
+            timeout=60,
+        )
 
     def get_cli_args(self):
         parser = argparse.ArgumentParser(
@@ -60,6 +73,7 @@ class Config:
                             help='Only upload scorecard data newer than DD days (default: 45)')
         parser.add_argument('--report', metavar='FILE', default='',
                             help='Write a human-readable report to FILE')
+        parser.add_argument('--ui', help='Show project/version selection dialog', action='store_true')
         parser.add_argument('--debug', help='Enable debug logging', action='store_true')
         parser.add_argument('--logfile', help='Write log output to FILE', default='')
 
@@ -100,13 +114,17 @@ class Config:
         if trustcert == 'true' or args.blackduck_trust_cert:
             self.bd_trustcert = True
 
-        # Project / version — only required for normal runs, not for --create_custom_fields
-        if args.project and args.version:
+        self.use_ui = args.ui
+
+        # Project / version — required for normal runs unless --ui or --create_custom_fields
+        if args.project:
             self.bd_project = args.project
+        if args.version:
             self.bd_version = args.version
-        elif args.create_custom_fields is None:
-            self.logger.error("Black Duck project and version are required (-p / -v)")
-            terminate = True
+        if not self.bd_project or not self.bd_version:
+            if args.create_custom_fields is None and not args.ui:
+                self.logger.error("Black Duck project and version are required (-p / -v)")
+                terminate = True
 
         self.workers = args.workers
         self.debug = args.debug

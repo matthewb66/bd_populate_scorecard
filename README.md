@@ -21,6 +21,7 @@ Three fields are always created: `SC-Overall`, `SC-Date`, and `SC-Sourcerepo`.  
 - Python 3.10+
 - A Black Duck instance with API access
 - No external credentials are required for the Scorecard API
+- PyQt6
 
 Install the package and its dependencies:
 
@@ -90,8 +91,24 @@ bd-scorecard-lookup \
     --blackduck_url https://your-blackduck-server \
     --blackduck_api_token <TOKEN> \
     -p "My Project" \
-    -v "1.0.0"
+    -v "1.0.0" \
+    --ui
 ```
+
+### Interactive project/version selection
+
+If you omit `-p` / `-v`, pass `--ui` to open a graphical dialog that lists all projects on the server.  Select a project to load its versions, then select a version and click OK.
+
+```
+bd-scorecard-lookup \
+    --blackduck_url https://your-blackduck-server \
+    --blackduck_api_token <TOKEN> \
+    --ui
+```
+
+You can also supply `-p` alone with `--ui` to pre-select a project — the dialog will still open so you can pick the version interactively.
+
+Requires PyQt6 (`pip install ".[ui]"`).
 
 ### All options
 
@@ -100,8 +117,9 @@ bd-scorecard-lookup \
 | `--blackduck_url` | `BLACKDUCK_URL` env var       | Black Duck server URL |
 | `--blackduck_api_token` | `BLACKDUCK_API_TOKEN` env var | Black Duck API token |
 | `--blackduck_trust_cert` | off                           | Trust the server's TLS certificate (self-signed) |
-| `-p`, `--project` | —                             | Black Duck project name **(required)** |
-| `-v`, `--version` | —                             | Black Duck project version name **(required)** |
+| `-p`, `--project` | —                             | Black Duck project name (required unless `--ui` is used) |
+| `-v`, `--version` | —                             | Black Duck project version name (required unless `--ui` is used) |
+| `--ui` | off                           | Open a graphical dialog to select project and version |
 | `--update_period DD` | `45`                          | Skip components whose `SC-Date` is within DD days; set to `0` to always refresh |
 | `--report FILE` | —                             | Write a human-readable report to FILE grouping components by match / no-match |
 | `--workers N` | `8`                           | Number of parallel threads for API requests |

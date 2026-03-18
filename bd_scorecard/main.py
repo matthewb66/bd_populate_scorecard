@@ -9,8 +9,6 @@ _PROJECT_ROOT = str(pathlib.Path(__file__).resolve().parent.parent)
 if _PROJECT_ROOT not in sys.path:
     sys.path.insert(0, _PROJECT_ROOT)
 
-from blackduck import Client
-
 from .BOMClass import BOM
 from .ConfigClass import Config
 from .CustomFieldsClass import CustomFields, SC_DATE, SC_SOURCEREPO
@@ -21,55 +19,60 @@ def main():
     if not conf.get_cli_args():
         sys.exit(2)
 
-    process(conf)
+    conf.connect()
+
+    # ------------------------------------------------------------------ #
+    # Check custom fields exist before doing any project/version work.
+    # Skip this check when --create_custom_fields is supplied.
+    # ------------------------------------------------------------------ #
+    field_id_map: dict = {}
+    if conf.create_custom_fields is None:
+        cf = CustomFields(conf.bd, conf)
+        conf.logger.info("Checking SC-* Component custom fields in Black Duck …")
+        field_id_map = cf.get_field_id_map()
+        if not field_id_map:
+            conf.logger.error(
+                "No SC-* custom fields found on the Component object. "
+                "Run with --create_custom_fields to create them first."
+            )
+            sys.exit(1)
+        conf.logger.info(
+            f"Found {len(field_id_map)} SC-* field(s): " + ", ".join(sorted(field_id_map))
+        )
+
+    # ------------------------------------------------------------------ #
+    # Project / version selection (UI or CLI)
+    # ------------------------------------------------------------------ #
+    if conf.use_ui and conf.create_custom_fields is None and (not conf.bd_project or not conf.bd_version):
+        from PyQt6.QtWidgets import QApplication, QDialog
+        from .UIClass import ProjectVersionDialog
+
+        _app = QApplication.instance() or QApplication(sys.argv)
+        dlg = ProjectVersionDialog(conf.bd, conf.bd_project)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            conf.logger.info("No project/version selected. Exiting.")
+            sys.exit(0)
+        conf.bd_project = dlg.selected_project
+        conf.bd_version = dlg.selected_version
+        conf.logger.info(f"Selected project '{conf.bd_project}' version '{conf.bd_version}'")
+
+    process(conf, field_id_map)
     sys.exit(0)
 
 
-def _make_bd_client(conf) -> Client:
-    return Client(
-        token=conf.bd_api,
-        base_url=conf.bd_url,
-        verify=(not conf.bd_trustcert),
-        timeout=60,
-    )
+def process(conf, field_id_map: dict):
+    cf = CustomFields(conf.bd, conf)
 
-
-def process(conf):
     # ------------------------------------------------------------------ #
     # 1a. --create_custom_fields: create fields then exit
     # ------------------------------------------------------------------ #
     if conf.create_custom_fields is not None:
-        conf.logger.info(
-            f"Connecting to {conf.bd_url} to manage custom fields …"
-        )
-        bd = _make_bd_client(conf)
-        cf = CustomFields(bd, conf)
+        conf.logger.info(f"Creating SC-* custom fields on {conf.bd_url} …")
         cf.create_fields(conf.create_custom_fields)
         return
 
     # ------------------------------------------------------------------ #
-    # 1b. Normal run: verify SC-* custom fields exist before doing any work
-    # ------------------------------------------------------------------ #
-    bd = _make_bd_client(conf)
-    cf = CustomFields(bd, conf)
-
-    conf.logger.info("Checking SC-* Component custom fields in Black Duck …")
-    field_id_map = cf.get_field_id_map()
-
-    if not field_id_map:
-        conf.logger.error(
-            "No SC-* custom fields found on the Component object. "
-            "Run with --create_custom_fields to create them first."
-        )
-        sys.exit(1)
-
-    conf.logger.info(
-        f"Found {len(field_id_map)} SC-* field(s): "
-        + ", ".join(sorted(field_id_map))
-    )
-
-    # ------------------------------------------------------------------ #
-    # 1c. Connect to Black Duck and fetch the BOM
+    # 1b. Fetch the BOM
     # ------------------------------------------------------------------ #
     bom = BOM(conf)
     complist = bom.get_components()
