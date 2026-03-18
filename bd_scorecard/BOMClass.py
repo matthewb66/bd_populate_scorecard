@@ -1,7 +1,5 @@
 import sys
 
-from blackduck import Client
-
 from .ComponentClass import Component
 from .ComponentListClass import ComponentList
 
@@ -12,17 +10,7 @@ _BOM_ACCEPT = "application/vnd.blackducksoftware.bill-of-materials-6+json"
 class BOM:
     def __init__(self, conf):
         self.complist = ComponentList()
-
-        try:
-            self.bd = Client(
-                token=conf.bd_api,
-                base_url=conf.bd_url,
-                verify=(not conf.bd_trustcert),
-                timeout=60,
-            )
-        except Exception as exc:
-            conf.logger.error(f"Failed to create Black Duck client: {exc}")
-            sys.exit(-1)
+        self.bd = conf.bd
 
         conf.logger.info(f"Working on project '{conf.bd_project}' version '{conf.bd_version}'")
 
