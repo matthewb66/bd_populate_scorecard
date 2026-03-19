@@ -1,6 +1,5 @@
 [build-system]
-requires = ["setuptools>=42"]
-build-backend = "setuptools.build_meta"
+requires = ["setuptools>=68"]
 
 [project]
 name = "bd-scorecard-lookup"
@@ -10,11 +9,11 @@ requires-python = ">=3.10"
 dependencies = [
     "requests>=2.31.0",
     "blackduck>=1.0.4",
+    "aiohttp",
+
     "PyQt6>=6.4"
 ]
+
 [project.scripts]
 bd-scorecard-lookup = "bd_scorecard.main:main"
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["bd_scorecard*"]
